@@ -44,6 +44,8 @@ class AbilitiesLoaderTest extends \WC_Unit_Test_Case {
 		'woocommerce/settings-update',
 		'woocommerce/setup-tasks-query',
 		'woocommerce/setup-task-dismiss',
+		'woocommerce/features-query',
+		'woocommerce/feature-update',
 		'woocommerce/product-terms-query',
 		'woocommerce/product-term-create',
 		'woocommerce/product-term-update',
@@ -459,6 +461,16 @@ class AbilitiesLoaderTest extends \WC_Unit_Test_Case {
 				'readonly'    => true,
 				'idempotent'  => true,
 				'destructive' => false,
+			),
+			'woocommerce/features-query'              => array(
+				'readonly'    => true,
+				'idempotent'  => true,
+				'destructive' => false,
+			),
+			'woocommerce/feature-update'              => array(
+				'readonly'    => false,
+				'idempotent'  => false,
+				'destructive' => true,
 			),
 			'woocommerce/setup-tasks-query'           => array(
 				'readonly'    => true,
@@ -1422,6 +1434,17 @@ class AbilitiesLoaderTest extends \WC_Unit_Test_Case {
 			'status-tools-query'          => array(
 				'woocommerce/system-status-tools-query',
 				array(),
+			),
+			'features-query'              => array(
+				'woocommerce/features-query',
+				array(),
+			),
+			'feature-update'              => array(
+				'woocommerce/feature-update',
+				array(
+					'id'      => 'order_attribution',
+					'enabled' => false,
+				),
 			),
 			'setup-tasks-query'           => array(
 				'woocommerce/setup-tasks-query',

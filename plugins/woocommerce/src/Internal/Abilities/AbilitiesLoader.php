@@ -67,6 +67,8 @@ use Automattic\WooCommerce\Internal\Abilities\Domain\SettingsUpdate;
 use Automattic\WooCommerce\Internal\Abilities\Domain\SetupTaskDismiss;
 use Automattic\WooCommerce\Internal\Abilities\Domain\SetupTasksQuery;
 use Automattic\WooCommerce\Internal\Abilities\Domain\SettingsGroupsQuery;
+use Automattic\WooCommerce\Internal\Abilities\Domain\FeaturesQuery;
+use Automattic\WooCommerce\Internal\Abilities\Domain\FeatureUpdate;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -145,6 +147,8 @@ class AbilitiesLoader {
 		SettingsGroupsQuery::class,
 		SetupTasksQuery::class,
 		SetupTaskDismiss::class,
+		FeaturesQuery::class,
+		FeatureUpdate::class,
 		CustomerCreate::class,
 		CustomerUpdate::class,
 	);
