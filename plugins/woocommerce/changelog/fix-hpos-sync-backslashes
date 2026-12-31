@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Keep backslashes in order meta and customer notes, and stop duplicating that meta, when HPOS orders are synced to the posts table.

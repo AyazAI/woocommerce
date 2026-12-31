@@ -3794,7 +3794,7 @@ CREATE TABLE $meta_table (
 				$logger = wc_get_container()->get( LegacyProxy::class )->call_function( 'wc_get_logger' );
 				$logger->warning( sprintf( 'encountered an order meta value of type __PHP_Incomplete_Class during `delete_meta` in order with ID %d: "%s"', $object->get_id(), var_export( $meta_value, true ) ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export
 			} else {
-				delete_post_meta( $object->get_id(), $meta->key, $meta->value );
+				delete_post_meta( $object->get_id(), wp_slash( $meta->key ), $this->slash_meta_value( $meta->value ) );
 			}
 			self::$backfilling_order_ids = array_diff( self::$backfilling_order_ids, array( $object->get_id() ) );
 		}
@@ -3817,7 +3817,7 @@ CREATE TABLE $meta_table (
 		// Write the post meta before after_meta_change(): a full order save there would add any later meta first.
 		if ( $object instanceof WC_Abstract_Order && ! isset( self::$sync_on_read_order_ids[ $object->get_id() ] ) && $this->should_backfill_post_record() ) {
 			self::$backfilling_order_ids[] = $object->get_id();
-			add_post_meta( $object->get_id(), $meta->key, $meta->value );
+			add_post_meta( $object->get_id(), wp_slash( $meta->key ), $this->slash_meta_value( $meta->value ) );
 			self::$backfilling_order_ids = array_diff( self::$backfilling_order_ids, array( $object->get_id() ) );
 		}
 
@@ -3840,7 +3840,7 @@ CREATE TABLE $meta_table (
 
 		if ( ! $changes_applied && $object instanceof WC_Abstract_Order && ! isset( self::$sync_on_read_order_ids[ $object->get_id() ] ) && $this->should_backfill_post_record() ) {
 			self::$backfilling_order_ids[] = $object->get_id();
-			update_post_meta( $object->get_id(), $meta->key, $meta->value );
+			update_post_meta( $object->get_id(), wp_slash( $meta->key ), $this->slash_meta_value( $meta->value ) );
 			self::$backfilling_order_ids = array_diff( self::$backfilling_order_ids, array( $object->get_id() ) );
 		}
 

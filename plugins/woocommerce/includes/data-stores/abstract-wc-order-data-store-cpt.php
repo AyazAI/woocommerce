@@ -1076,7 +1076,7 @@ abstract class Abstract_WC_Order_Data_Store_CPT extends WC_Data_Store_WP impleme
 			'post_status'        => $this->get_post_status( $order ),
 			'post_parent'        => $order->get_parent_id(),
 			'edit_date'          => true,
-			'post_excerpt'       => method_exists( $order, 'get_customer_note' ) ? $order->get_customer_note() : '',
+			'post_excerpt'       => method_exists( $order, 'get_customer_note' ) ? wp_slash( $order->get_customer_note() ) : '',
 			'post_type'          => $order->get_type(),
 			'order_modified'     => ! is_null( $order->get_date_modified() ) ? gmdate( 'Y-m-d H:i:s', $order->get_date_modified( 'edit' )->getOffsetTimestamp() ) : '',
 			'order_modified_gmt' => ! is_null( $order->get_date_modified() ) ? gmdate( 'Y-m-d H:i:s', $order->get_date_modified( 'edit' )->getTimestamp() ) : '',
@@ -1157,7 +1157,7 @@ abstract class Abstract_WC_Order_Data_Store_CPT extends WC_Data_Store_WP impleme
 				$logger = wc_get_container()->get( LegacyProxy::class )->call_function( 'wc_get_logger' );
 				$logger->warning( sprintf( 'encountered an order meta value of type __PHP_Incomplete_Class during `update_order_meta_from_object` in order with ID %d: "%s"', $order->get_id(), var_export( $meta_value, true ) ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export
 			} else {
-				add_post_meta( $order->get_id(), $meta_data->key, $meta_data->value, false );
+				add_post_meta( $order->get_id(), wp_slash( $meta_data->key ), $this->slash_meta_value( $meta_data->value ), false );
 			}
 		}
 
@@ -1181,12 +1181,36 @@ abstract class Abstract_WC_Order_Data_Store_CPT extends WC_Data_Store_WP impleme
 						$this->delete_incomplete_class_post_meta( $order->get_id(), (string) $meta_key, $meta_value );
 						continue;
 					}
-					delete_post_meta( $order->get_id(), $meta_key, $unserialized_value );
+					delete_post_meta( $order->get_id(), wp_slash( (string) $meta_key ), $this->slash_meta_value( $unserialized_value ) );
 				}
 			}
 		}
 
 		$this->update_post_meta( $order );
+	}
+
+	/**
+	 * Slashes a meta value for the WordPress meta functions, which remove one level of slashes from what they receive.
+	 *
+	 * `wp_unslash()` also reaches into arrays and object properties, while `wp_slash()` skips objects.
+	 *
+	 * @since 11.6.0
+	 *
+	 * @param mixed $value Meta value.
+	 * @return mixed Slashed copy of the value.
+	 */
+	protected function slash_meta_value( $value ) {
+		if ( is_string( $value ) ) {
+			return wp_slash( $value );
+		}
+
+		$serialized_value = maybe_serialize( $value );
+		if ( ! is_string( $serialized_value ) || false === strpos( $serialized_value, '\\' ) ) {
+			return $value;
+		}
+
+		// map_deep() changes objects in place, so work on a copy.
+		return map_deep( maybe_unserialize( $serialized_value ), 'wp_slash' );
 	}
 
 	/**

@@ -3894,6 +3894,84 @@ class OrdersTableDataStoreTests extends \HposTestCase {
 	}
 
 	/**
+	 * @testdox Order data with backslashes is copied unchanged to the posts table, once, however often the order is saved.
+	 */
+	public function test_backslashes_are_kept_when_syncing_to_posts_table(): void {
+		$this->toggle_cot_authoritative( true );
+		$this->enable_cot_sync();
+
+		$json          = '{"size":"5\\" pipe","class":"App\\\\Item"}';
+		$object        = new \stdClass();
+		$object->class = 'App\Item';
+
+		$order = new WC_Order();
+		$order->set_customer_note( 'Folder C:\new' );
+		$order->update_meta_data( 'test_json', $json );
+		$order->update_meta_data( 'test_array', array( 'nested' => array( 'class' => 'App\Item' ) ) );
+		$order->update_meta_data( 'test_object', $object );
+		$order->save();
+
+		foreach ( array( 'processing', 'completed' ) as $status ) {
+			$order = wc_get_order( $order->get_id() );
+			$order->set_status( $status );
+			$order->save();
+		}
+
+		$this->assertSame( array( $json ), get_post_meta( $order->get_id(), 'test_json', false ) );
+		$this->assertSame( array( array( 'nested' => array( 'class' => 'App\Item' ) ) ), get_post_meta( $order->get_id(), 'test_array', false ) );
+		$this->assertEquals( array( $object ), get_post_meta( $order->get_id(), 'test_object', false ) );
+		$this->assertSame( 'App\Item', $object->class, 'Syncing should not change the object that was stored.' );
+		$this->assertSame( 'Folder C:\new', get_post( $order->get_id() )->post_excerpt );
+	}
+
+	/**
+	 * @testdox Updating and deleting a meta value with backslashes also updates and deletes it in the posts table.
+	 */
+	public function test_meta_with_backslashes_is_updated_and_deleted_in_posts_table(): void {
+		$this->toggle_cot_authoritative( true );
+		$this->enable_cot_sync();
+
+		$order = new WC_Order();
+		$order->update_meta_data( 'test_key', 'App\First' );
+		$order->save();
+
+		// Skip the full save that would rewrite the posts meta, so the test checks the single changes.
+		add_filter( 'woocommerce_orders_table_datastore_should_save_after_meta_change', '__return_false' );
+
+		$order = wc_get_order( $order->get_id() );
+		$order->update_meta_data( 'test_key', 'App\Second' );
+		$order->save_meta_data();
+		$this->assertSame( array( 'App\Second' ), get_post_meta( $order->get_id(), 'test_key', false ) );
+
+		$order = wc_get_order( $order->get_id() );
+		$order->delete_meta_data( 'test_key' );
+		$order->save_meta_data();
+		$this->assertSame( array(), get_post_meta( $order->get_id(), 'test_key', false ) );
+	}
+
+	/**
+	 * @testdox Copies damaged by an earlier sync are replaced on the next save.
+	 */
+	public function test_damaged_meta_copies_are_replaced_in_posts_table(): void {
+		$this->toggle_cot_authoritative( true );
+		$this->enable_cot_sync();
+
+		$order = new WC_Order();
+		$order->update_meta_data( 'test_key', 'App\\\\Item' );
+		$order->save();
+
+		delete_post_meta( $order->get_id(), 'test_key' );
+		add_post_meta( $order->get_id(), 'test_key', 'App\\\\Item' );
+		add_post_meta( $order->get_id(), 'test_key', 'App\\\\Item' );
+
+		$order = wc_get_order( $order->get_id() );
+		$order->set_status( 'completed' );
+		$order->save();
+
+		$this->assertSame( array( 'App\\\\Item' ), get_post_meta( $order->get_id(), 'test_key', false ) );
+	}
+
+	/**
 	 * @testDox Test that date queries correctly handle timezones.
 	 */
 	public function test_timezone_date_query_support() {
