@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Keep backslashes in array and object meta when it is first saved on products, coupons, customers and order items.

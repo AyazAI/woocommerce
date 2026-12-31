@@ -154,7 +154,31 @@ class WC_Data_Store_WP {
 	 * @return int meta ID
 	 */
 	public function add_meta( &$object, $meta ) {
-		return add_metadata( $this->meta_type, $object->get_id(), wp_slash( $meta->key ), is_string( $meta->value ) ? wp_slash( $meta->value ) : $meta->value, false );
+		return add_metadata( $this->meta_type, $object->get_id(), wp_slash( $meta->key ), $this->slash_meta_value( $meta->value ), false );
+	}
+
+	/**
+	 * Slashes a meta value for the WordPress meta functions, which remove one level of slashes from what they receive.
+	 *
+	 * `wp_unslash()` also reaches into arrays and object properties, while `wp_slash()` skips objects.
+	 *
+	 * @since 11.6.0
+	 *
+	 * @param mixed $value Meta value.
+	 * @return mixed Slashed copy of the value.
+	 */
+	protected function slash_meta_value( $value ) {
+		if ( is_string( $value ) ) {
+			return wp_slash( $value );
+		}
+
+		$serialized_value = maybe_serialize( $value );
+		if ( ! is_string( $serialized_value ) || false === strpos( $serialized_value, '\\' ) ) {
+			return $value;
+		}
+
+		// map_deep() changes objects in place, so work on a copy.
+		return map_deep( maybe_unserialize( $serialized_value ), 'wp_slash' );
 	}
 
 	/**

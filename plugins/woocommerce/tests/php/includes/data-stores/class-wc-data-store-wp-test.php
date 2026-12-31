@@ -370,6 +370,50 @@ final class WC_Data_Store_WP_Test extends WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox Array and object meta keeps its backslashes when it is first saved.
+	 *
+	 * @dataProvider provider_objects_with_meta
+	 *
+	 * @param callable $create_object Creates the object that gets the meta.
+	 */
+	public function test_add_meta_keeps_backslashes_in_arrays_and_objects( callable $create_object ): void {
+		$array_value        = array(
+			'json' => '{"size":"5\\" pipe"}',
+			'path' => array( 'C:\\files\\new' ),
+		);
+		$object_value       = new stdClass();
+		$object_value->json = '{"size":"5\\" pipe"}';
+
+		$object = $create_object();
+		$object->add_meta_data( 'test_array', $array_value );
+		$object->add_meta_data( 'test_object', $object_value );
+		$object->save();
+
+		$this->assertSame( '{"size":"5\\" pipe"}', $object_value->json, 'Saving should not change the object that was passed in.' );
+
+		$class  = get_class( $object );
+		$reread = new $class( $object->get_id() );
+		$reread->read_meta_data( true );
+
+		$this->assertSame( $array_value, $reread->get_meta( 'test_array' ) );
+		$this->assertEquals( $object_value, $reread->get_meta( 'test_object' ) );
+	}
+
+	/**
+	 * Objects that save their meta through WC_Data_Store_WP::add_meta().
+	 *
+	 * @return array<string, array{callable}>
+	 */
+	public function provider_objects_with_meta(): array {
+		return array(
+			'product'    => array( fn() => WC_Helper_Product::create_simple_product() ),
+			'coupon'     => array( fn() => WC_Helper_Coupon::create_coupon() ),
+			'customer'   => array( fn() => WC_Helper_Customer::create_customer() ),
+			'order item' => array( fn() => current( WC_Helper_Order::create_order()->get_items() ) ),
+		);
+	}
+
+	/**
 	 * Skip a DST case when the runtime's timezone database puts no transition on that day.
 	 *
 	 * PHP resolves timezones against the tz database compiled into the binary, not the one the OS
