@@ -149,7 +149,7 @@ class LegacyDataHandler {
 	 * Performs a cleanup of post data for a given order and also converts the post to the placeholder type in the backup table.
 	 *
 	 * @param int  $order_id    Order ID.
-	 * @param bool $skip_checks Whether to skip the checks that happen before the order is cleaned up.
+	 * @param bool $skip_checks Whether to skip the checks that happen before the order is cleaned up. Skipping them also deletes orders that exist in the posts table only.
 	 * @return void
 	 * @throws \Exception When an error occurs.
 	 */
@@ -174,6 +174,10 @@ class LegacyDataHandler {
 				// translators: %1 is an order ID.
 				throw new \Exception( esc_html( sprintf( __( 'Data in posts table appears to be more recent than in HPOS tables. Compare order data with `wp wc hpos diff %1$d` and use `wp wc hpos backfill %1$d --from=posts --to=hpos` to fix.', 'woocommerce' ), $order_id ) ) );
 			}
+		} elseif ( ! $skip_checks && $this->data_synchronizer::PLACEHOLDER_ORDER_POST_TYPE !== $post_type && ! $this->was_deleted_from_hpos( $order_id ) ) {
+			// The post is the only copy of an order that was never migrated, for example because the plugin that registers its type was inactive at the time.
+			// translators: %1$d is an order ID.
+			throw new \Exception( esc_html( sprintf( __( 'Order %1$d exists in the posts table only, and cleaning it up would delete it. Use `wp wc hpos backfill %1$d --from=posts --to=hpos` to migrate it first.', 'woocommerce' ), $order_id ) ) );
 		}
 
 		$wpdb->delete( $wpdb->postmeta, array( 'post_id' => $order_id ), array( '%d' ) ); // Delete all metadata.
@@ -196,6 +200,27 @@ class LegacyDataHandler {
 		}
 
 		clean_post_cache( $order_id );
+	}
+
+	/**
+	 * Checks whether an order was deleted from the HPOS tables while sync was disabled, leaving its post behind.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool TRUE if there's a deletion record for the order.
+	 */
+	private function was_deleted_from_hpos( int $order_id ): bool {
+		global $wpdb;
+
+		$meta_table = $this->data_store::get_meta_table_name();
+
+		return (bool) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT 1 FROM {$meta_table} WHERE order_id = %d AND meta_key = %s AND meta_value = %s LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Trusted table name from the order data store.
+				$order_id,
+				$this->data_synchronizer::DELETED_RECORD_META_KEY,
+				$this->data_synchronizer::DELETED_FROM_ORDERS_META_VALUE
+			)
+		);
 	}
 
 	/**

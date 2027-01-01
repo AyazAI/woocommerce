@@ -118,6 +118,43 @@ class LegacyDataCleanupTests extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox The batch process should keep orders of a type that wasn't registered when the store was migrated to HPOS, and clean up the others.
+	 */
+	public function test_batch_process_keeps_unmigrated_orders(): void {
+		$order_ids = $this->create_test_orders( 3 );
+		$this->disable_cot_sync();
+
+		// Subscriptions, for example, are not migrated while the plugin that registers them is inactive.
+		$unmigrated_id = self::factory()->post->create(
+			array(
+				'post_type'   => 'custom_order',
+				'post_status' => 'wc-active',
+				'meta_input'  => array( '_billing_first_name' => 'Unmigrated' ),
+			)
+		);
+		add_filter(
+			'wc_order_types',
+			static function ( $types, $context ) {
+				return 'cot-migration' === $context ? array_merge( $types, array( 'custom_order' ) ) : $types;
+			},
+			10,
+			2
+		);
+
+		$this->sut->toggle_flag( true );
+		$batch_processing = wc_get_container()->get( BatchProcessingController::class );
+		do_action( $batch_processing::PROCESS_SINGLE_BATCH_ACTION_NAME, get_class( $this->sut ) );
+		do_action( $batch_processing::PROCESS_SINGLE_BATCH_ACTION_NAME, get_class( $this->sut ) );
+
+		$this->assertSame( 'custom_order', get_post_type( $unmigrated_id ), 'The only copy of the order should not be deleted.' );
+		$this->assertSame( 'Unmigrated', get_post_meta( $unmigrated_id, '_billing_first_name', true ) );
+		foreach ( $order_ids as $order_id ) {
+			$this->assertSame( 'shop_order_placehold', get_post_type( $order_id ), 'Migrated orders should still be cleaned up.' );
+		}
+		$this->assertFalse( $this->sut->is_flag_set(), 'The process should stop when only unmigrated orders are left.' );
+	}
+
+	/**
 	 * Creates a few test HPOS orders with minimal metadata.
 	 *
 	 * @param int $count Number of orders to generate.

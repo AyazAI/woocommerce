@@ -1,0 +1,4 @@
+Significance: patch
+Type: fix
+
+Keep orders that were never migrated to HPOS when cleaning up order data from the legacy tables, instead of permanently deleting them.

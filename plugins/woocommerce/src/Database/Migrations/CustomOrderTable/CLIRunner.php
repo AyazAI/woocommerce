@@ -921,7 +921,7 @@ ORDER BY $meta_table.order_id ASC, $meta_table.meta_key ASC;
 	 * ---
 	 *
 	 * [--force]
-	 * : When true, post meta will be cleaned up even if the post appears to have been updated more recently than the order.
+	 * : When true, post meta will be cleaned up even if the post appears to have been updated more recently than the order. Orders that were never migrated to HPOS will be permanently deleted.
 	 * ---
 	 * default: false
 	 * ---

@@ -116,6 +116,78 @@ class LegacyDataHandlerTests extends \WC_Unit_Test_Case {
 	}
 
 	/**
+	 * @testdox Cleanup should keep an order that was never migrated to the HPOS tables.
+	 */
+	public function test_post_data_cleanup_keeps_unmigrated_order(): void {
+		$order_id = $this->create_unmigrated_order();
+
+		$exception = null;
+		try {
+			$this->sut->cleanup_post_data( $order_id );
+		} catch ( \Exception $e ) {
+			$exception = $e;
+		}
+
+		$this->assertSame( 'shop_order', get_post_type( $order_id ), 'The only copy of the order should not be deleted.' );
+		$this->assertSame( 'Unmigrated', get_post_meta( $order_id, '_billing_first_name', true ), 'The order data should be kept.' );
+		$this->assertNotNull( $exception, 'The caller should be told that the order was not cleaned up.' );
+
+		// The command suggested in the error message makes the order available in HPOS, and then it can be cleaned up.
+		$this->sut->backfill_order_to_datastore( $order_id, 'posts', 'hpos' );
+		$this->sut->cleanup_post_data( $order_id );
+
+		$this->assertSame( 'shop_order_placehold', get_post_type( $order_id ) );
+		$this->assertSame( 'Unmigrated', wc_get_order( $order_id )->get_billing_first_name() );
+	}
+
+	/**
+	 * @testdox Cleanup should remove an order that was never migrated when the checks are skipped.
+	 */
+	public function test_post_data_cleanup_removes_unmigrated_order_when_forced(): void {
+		$order_id = $this->create_unmigrated_order();
+
+		$this->sut->cleanup_post_data( $order_id, true );
+
+		$this->assertNull( get_post( $order_id ) );
+	}
+
+	/**
+	 * @testdox Cleanup should remove the post data of an order that was deleted while HPOS was authoritative.
+	 */
+	public function test_post_data_cleanup_removes_deleted_order(): void {
+		$this->enable_cot_sync();
+		$order    = OrderHelper::create_order();
+		$order_id = $order->get_id();
+		$this->disable_cot_sync();
+
+		$order->delete( true );
+		$this->assertSame( 'shop_order', get_post_type( $order_id ), 'The post should be left behind when sync is disabled.' );
+
+		$this->sut->cleanup_post_data( $order_id );
+
+		$this->assertNull( get_post( $order_id ) );
+		$this->assertEmpty( get_post_meta( $order_id ) );
+	}
+
+	/**
+	 * Creates an order that only exists in the posts table, and makes HPOS authoritative with sync disabled.
+	 *
+	 * @return int Order ID.
+	 */
+	private function create_unmigrated_order(): int {
+		$this->disable_cot_sync();
+		$this->toggle_cot_authoritative( false );
+
+		$order = OrderHelper::create_order();
+		$order->set_billing_first_name( 'Unmigrated' );
+		$order->save();
+
+		$this->toggle_cot_authoritative( true );
+
+		return $order->get_id();
+	}
+
+	/**
 	 * Tests `get_orders_for_cleanup()` with various arguments, including ranges of orders and individual order IDs.
 	 */
 	public function test_get_orders_for_cleanup() {
